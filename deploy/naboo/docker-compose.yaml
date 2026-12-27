@@ -1,0 +1,52 @@
+# notesd — https://notes.anisi.mov. The image is empty (distroless); the binary
+# is mounted from ./bin and built locally by scripts/deploy.sh.
+#
+# First start on the server is the same command as an update:
+#   ./scripts/deploy.sh
+# (the script creates /root/notes, copies this compose file and waits for healthy)
+#   ssh naboo docker exec notesd /app/notesd token add opencode@laptop \
+#     --host laptop --project nade-factory
+#
+# Data — ./data, dumps — ./backups. Owner 65532 = nonroot in distroless;
+# deploy.sh creates and chowns the directories.
+services:
+  notesd:
+    image: gcr.io/distroless/static:nonroot
+    container_name: notesd
+    restart: always
+    entrypoint: ["/app/notesd"]
+    command: ["serve"]
+    env_file:
+      - notes.env   # NOTES_OPENROUTER_KEY=..., NOTES_OPENCODE_KEY=..., chmod 600, not in git
+    environment:
+      NOTES_ADDR: ":8080"
+      NOTES_DB: /data/notes.db
+      NOTES_BACKUP_DIR: /backup
+      NOTES_BACKUP_EVERY: 1h
+      NOTES_BACKUP_KEEP: "48"
+    volumes:
+      - ./bin:/app:ro
+      - ./data:/data
+      - ./backups:/backup
+    healthcheck:
+      test: ["CMD", "/app/notesd", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - traefik-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-net"
+      - "traefik.http.routers.notes.rule=Host(`notes.anisi.mov`)"
+      - "traefik.http.routers.notes.entrypoints=websecure"
+      - "traefik.http.routers.notes.service=notes"
+      - "traefik.http.routers.notes.tls=true"
+      - "traefik.http.routers.notes.tls.certresolver=cf"
+      - "traefik.http.services.notes.loadbalancer.server.port=8080"
+      # no auth middleware: the MCP client brings its own Bearer token,
+      # a second auth layer would break the agent connection
+
+networks:
+  traefik-net:
+    external: true

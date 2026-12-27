@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>notes-mcp · database schema</title>
+<style>
+  :root{
+    --bg:#08080A; --panel:#0C0C0E; --ink:#EAEAEA; --dim:#8C8C88;
+    --line:#26262A; --hair:#333335; --red:#E61919; --red-ink:#FF5A52;
+    --mono:"JetBrains Mono","IBM Plex Mono","SFMono-Regular",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink)}
+  body{font:400 13px/1.5 var(--mono);-webkit-font-smoothing:antialiased}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;
+    padding:22px 28px 16px;border-bottom:1px solid var(--line)}
+  .brand{display:flex;flex-direction:column;gap:6px}
+  .brand h1{margin:0;font-size:26px;line-height:1;letter-spacing:.14em;font-weight:700;text-transform:uppercase}
+  .brand .sub{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
+  .meta{text-align:right;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+  .meta b{color:var(--ink);font-weight:500}
+  .strip{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line)}
+  .chip{flex:1 1 auto;padding:10px 16px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--dim);border-right:1px solid var(--line)}
+  .chip:last-child{border-right:0}
+  .chip b{color:var(--ink);font-weight:500}
+  .chip.hot b{color:var(--red-ink)}
+  .readout{padding:10px 28px;border-bottom:1px solid var(--line);font-size:11px;letter-spacing:.02em;
+    color:var(--dim);min-height:37px;display:flex;align-items:center;gap:10px;white-space:nowrap;overflow-x:auto}
+  .readout::before{content:"";width:6px;height:6px;background:#3E3E41;flex:0 0 auto}
+  .readout.on{color:var(--ink)}
+  .readout.pin::before{background:var(--red)}
+  .canvas{padding:16px 20px 8px;overflow-x:auto}
+  svg{display:block;width:100%;min-width:1100px;height:auto;user-select:none}
+  .card .frame{fill:var(--panel);stroke:var(--hair);stroke-width:1}
+  .card .rule{stroke:var(--line);stroke-width:1}
+  .card.hub .frame{stroke:#4A4A4C}
+  .card.ghost .frame{stroke-dasharray:4 4;fill:#0A0A0B}
+  .card{transition:opacity .12s ease;cursor:pointer}
+  .card:hover .frame{stroke:#6A6A6C}
+  svg.focusing .card{opacity:.22}
+  svg.focusing .card.lit{opacity:1}
+  svg.focusing .card.lit .frame{stroke:var(--ink)}
+  .card.sel .frame{stroke-width:2}
+  .hdr{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;fill:var(--ink)}
+  .sub{font-size:9px;letter-spacing:.1em;fill:var(--dim);text-transform:uppercase}
+  .k{font-size:10px;fill:#9A9A96;letter-spacing:.02em}
+  .v{font-size:10.5px;fill:var(--ink);letter-spacing:.01em}
+  .v.link{fill:#FFFFFF}
+  .row .hit{fill:transparent}
+  .row.rel{cursor:crosshair}
+  .row.rel:hover .hit,.row:focus .hit{fill:rgba(234,234,234,.06)}
+  .row.lit .hit{fill:rgba(234,234,234,.10)}
+  .row.dst .hit{fill:rgba(230,25,25,.12)}
+  .row:focus{outline:none}
+  .pkmark{fill:var(--red-ink)}
+  .relpath{fill:none;stroke:#3E3E41;stroke-width:1;vector-effect:non-scaling-stroke}
+  .relpath.soft{stroke-dasharray:4 3}
+  .relpath.active{stroke:#EAEAEA;stroke-width:1.5;stroke-dasharray:none}
+  svg.focusing .relpath:not(.active){stroke:#232325}
+  .contact{fill:#3E3E41}
+  .contact.on{fill:#EAEAEA}
+  .contact.pk{fill:var(--red-ink)}
+  .trunk-lbl{font-size:9px;letter-spacing:.1em;fill:#77777A}
+  .lbl{font-size:9px;letter-spacing:.1em;fill:#77777A;text-transform:uppercase}
+  .legend{display:flex;flex-wrap:wrap;gap:26px;padding:14px 28px 20px;border-top:1px solid var(--line);
+    font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+  .legend span{display:inline-flex;align-items:center;gap:8px}
+  .sw{display:inline-block;width:26px;height:1px;background:#4C4C4F}
+  .sw.dash{background:repeating-linear-gradient(90deg,#4C4C4F 0 4px,transparent 4px 7px)}
+  .sw.sq{width:8px;height:8px}
+  .sw.rsq{width:8px;height:8px;background:var(--red-ink)}
+  .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0;border-top:1px solid var(--line)}
+  .note{padding:18px 22px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .note:last-child{border-right:0}
+  .note h2{margin:0 0 8px;font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);font-weight:500}
+  .note p{margin:0;font-size:12px;line-height:1.6;color:#B9B9B5}
+  .note code{color:var(--ink);background:#141416;padding:1px 4px}
+  .live{padding:18px 28px 26px;border-top:1px solid var(--line)}
+  .live h2{margin:0 0 12px;font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);font-weight:500}
+  .chain{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+  .row{border:1px solid var(--line);padding:10px 12px;font-size:11px;line-height:1.7;color:#B9B9B5}
+  .row b{color:var(--ink);font-weight:500}
+  .row i{color:var(--dim);font-style:normal;letter-spacing:.08em;text-transform:uppercase;font-size:9px}
+  .row .ln{display:block}
+  @media (max-width:700px){
+    .meta{display:none}
+    header{padding:18px}
+    .chip{flex:1 1 50%}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>notes-mcp</h1>
+    <div class="sub">database schema · technical sheet</div>
+  </div>
+  <div class="meta">
+    <div><b>schema v3</b> · sqlite · wal · 1 writer</div>
+    <div>12 tables · 4 record types · 5 link kinds</div>
+    <div>generated from <b>internal/store/schema.sql</b> · 2026-12-12</div>
+  </div>
+</header>
+
+<div class="strip">
+  <div class="chip"><b>record</b> — hub, one row = one record</div>
+  <div class="chip"><b>block</b> — all text and search</div>
+  <div class="chip"><b>kv</b> — kind=kv blocks · <b>list_item</b> — entries</div>
+  <div class="chip"><b>link</b> — graph without FK</div>
+  <div class="chip"><b>project</b> — a string, not a relation</div>
+</div>
+
+<div class="readout" id="readout">hover or click a field/table — links are highlighted · click pins · Esc clears</div>
+
+<div class="canvas">
+  <svg id="dg" viewBox="0 0 1500 900" role="img" aria-label="notes-mcp database schema with field links"></svg>
+</div>
+
+<div class="legend">
+  <span><i class="sw"></i> foreign key</span>
+  <span><i class="sw dash"></i> reference by id · no FK</span>
+  <span><i class="sw rsq"></i> link target · record.id</span>
+  <span><i class="sw sq"></i> field contact</span>
+  <span>click a table to highlight its links</span>
+</div>
+
+<section class="notes">
+  <div class="note">
+    <h2>Slugs</h2>
+    <p><code>slug</code> is unique across the whole <code>record</code> table, while lookups go by type. If a name is taken by a record of another type, list/thread/project gets <code>&lt;type&gt;-&lt;slug&gt;</code> — and that is the name shown in search. A numeric <code>-2</code> suffix is no longer appended.</p>
+  </div>
+  <div class="note">
+    <h2>Connectivity</h2>
+    <p>Only <code>block</code> and <code>list_item</code> have a real FK constraint. <code>revision</code> and <code>link</code> reference by id without a constraint: an edge can point nowhere. <code>recall</code> does not traverse edges — a link is visible only when you open the record with <code>get</code>.</p>
+  </div>
+  <div class="note">
+    <h2>Project</h2>
+    <p><code>record.project</code> is a plain string scope, not an FK. Renaming a project does not move records, and a list belongs to at most one project and locks it on first add. Empty — personal, shown as <code>~</code> in <code>browse</code>.</p>
+  </div>
+  <div class="note">
+    <h2>Record types</h2>
+    <p>Type is structure, not a tag: it decides which side table a record has and which tools apply. Visible in the id prefix: <code>f</code> — fact (one block <code>ord 0</code>), <code>r</code> — thread (blocks <code>ord 1..N</code>), <code>p</code> — project (<code>kind=kv</code> blocks, no separate table), <code>l</code> — list (only <code>list_item</code>, usually no blocks).</p>
+  </div>
+  <div class="note">
+    <h2>What goes into search</h2>
+    <p><code>block</code> — FTS over <code>search</code> and vectors in <code>embed_vec</code>, names via <code>anchor_fts</code>. List items — separate lexical channel <code>item_fts</code> over <code>title/note</code>, no vectors. Project memory — the same <code>kind=kv</code> blocks, so the regular recall finds it.</p>
+  </div>
+</section>
+
+<section class="live">
+  <h2>On live data</h2>
+  <div class="chain">
+    <div class="row">
+      <span class="ln"><b>p.4 nex-2-0</b> <i>project</i></span>
+      <span class="ln">kv = blocks p.4.kv.run, p.4.kv.access</span>
+      <span class="ln">kind=kv · ord 1000+</span>
+    </div>
+    <div class="row">
+      <span class="ln"><b>r.1z nex-architecture</b> <i>thread</i></span>
+      <span class="ln">project: nex-2-0 · 7 blocks</span>
+      <span class="ln">link: part-of → p.4</span>
+    </div>
+    <div class="row">
+      <span class="ln"><b>r.21 tasks</b> <i>thread</i></span>
+      <span class="ln">project: nex-2-0 · 1 block</span>
+      <span class="ln">slug: tasks-2 (legacy numbered)</span>
+    </div>
+    <div class="row">
+      <span class="ln"><b>l.4 tasks</b> <i>list</i></span>
+      <span class="ln">project: ~ (personal)</span>
+      <span class="ln">3 × list_item · all dropped</span>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+  const TRUNK = 560;
+
+  const T = {
+    record: {x:60, y:60, w:420, cls:'hub', title:'record', sub:'hub · 1 row = one record', vx:150, rows:[
+      {k:'id', v:'PK · f.7 · r.1z · p.4 · l.4', pk:true, dst:'record.id'},
+      {k:'type', v:'fact · thread · project · list'},
+      {k:'slug', v:'UNIQUE across all types'},
+      {k:'subject', v:'anchor, 1–3 words'},
+      {k:'title', v:'human-readable name'},
+      {k:'project', v:'→ record(type=project)'},
+      {k:'status', v:'live · open · done · dead'},
+      {k:'rank / rev', v:'priority · edit counter'},
+      {k:'dates', v:'created · updated · occurred'},
+    ]},
+    revision: {x:60, y:360, w:420, title:'revision', sub:'edit history', vx:134, rows:[
+      {k:'record_id', v:'→ record.id', rel:'r-rev'},
+      {k:'rev', v:'edit number'},
+      {k:'at', v:'unix'},
+      {k:'patch', v:'JSON · what changed'},
+      {k:'reason', v:'why'},
+      {k:'client_id', v:'who'},
+    ]},
+    types: {x:60, y:600, w:420, cls:'ghost', title:'record.type', sub:'what is inside', vx:134, rows:[
+      {k:'what', v:'not a tag, but record structure'},
+      {k:'fact', v:'f.N · 1 block, ord 0'},
+      {k:'thread', v:'r.N · blocks ord 1..N'},
+      {k:'project', v:'p.N · blocks kind=kv'},
+      {k:'list', v:'l.N · list_item, no blocks'},
+    ]},
+    block: {x:640, y:60, w:420, title:'block', sub:'text · search', vx:134, rows:[
+      {k:'id', v:'f.7.0 · r.1z.3'},
+      {k:'record_id', v:'→ record.id', rel:'r-block'},
+      {k:'ord', v:'order within a record'},
+      {k:'heading', v:'on a thread · "?" = open'},
+      {k:'text', v:'block body'},
+      {k:'kind', v:'body · open · summary · kv'},
+      {k:'search', v:'+ embed_vec int8', rel:'r-idx'},
+    ]},
+    indexes: {x:640, y:300, w:420, cls:'ghost', title:'indexes', sub:'how search works', vx:134, rows:[
+      {k:'block_fts', v:'fts5 · search'},
+      {k:'anchor_fts', v:'trigram · names'},
+      {k:'embed_vec', v:'int8 · 1536'},
+      {k:'RRF', v:'1.0 · 0.9 · 0.8'},
+    ]},
+    listItem: {x:640, y:480, w:420, title:'list_item', sub:'list only', vx:134, rows:[
+      {k:'id', v:'l.4.i002'},
+      {k:'list_id', v:'→ record.id', rel:'r-list'},
+      {k:'title · norm', v:'dedup by title'},
+      {k:'state', v:'want · active · done · dropped'},
+      {k:'rating · note', v:'0–10 · ≤ 300'},
+      {k:'attrs', v:'JSON · people: telegram_id'},
+      {k:'added_at', v:'done_at'},
+    ]},
+    link: {x:640, y:720, w:420, cls:'ghost', title:'link', sub:'graph · no FK', vx:134, rows:[
+      {k:'src → dst', v:'→ record.id', rel:'r-link'},
+      {k:'kind', v:'see-also · part-of · …'},
+      {k:'created_at', v:'unix'},
+      {k:'FK', v:'none · dangling allowed'},
+    ]},
+    event: {x:1100, y:60, w:340, cls:'ghost', title:'event', sub:'log', vx:120, rows:[
+      {k:'at', v:'unix'},
+      {k:'kind', v:'create · revise · forget · recall'},
+      {k:'client_id', v:'—'},
+      {k:'payload', v:'JSON'},
+      {k:'record', v:'not linked'},
+    ]},
+    service: {x:1100, y:300, w:340, cls:'ghost', title:'service', sub:'unlinked', vx:120, rows:[
+      {k:'client', v:'sha256 token · scope'},
+      {k:'capture', v:'dump · capture_fts'},
+      {k:'job', v:'deferred jobs'},
+      {k:'eval_query', v:'labeled queries'},
+      {k:'recall_miss', v:'recall misses'},
+      {k:'counter', v:'base36 for ids'},
+    ]},
+  };
+
+  const R = {
+    'r-block': {src:'block', row:1, dst:'record', drow:0, fk:true, lane:572,
+      text:'block.record_id → record.id · 1:N · FK'},
+    'r-list': {src:'listItem', row:1, dst:'record', drow:0, fk:true, lane:548,
+      text:'list_item.list_id → record.id · 1:N · FK'},
+    'r-rev': {src:'revision', row:0, dst:'record', drow:0, fk:false, lane:584,
+      text:'revision.record_id → record.id · by id, no FK'},
+    'r-link': {src:'link', row:0, dst:'record', drow:0, fk:false, lane:536,
+      text:'link.src / link.dst → record.id · N:N · no FK'},
+    'r-idx': {src:'block', row:6, dst:'indexes', drow:null, fk:false,
+      text:'block.search + embed_vec → indexes · not an entity'},
+  };
+
+  const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const top = t => t.sub ? 64 : 52;
+  const height = t => top(t) + t.rows.length*20 + 14;
+  const rowY = (t,i) => t.y + top(t) + i*20 - 3;
+
+  function renderCard(key){
+    const t = T[key];
+    const kx = t.x + 14, vx = t.x + (t.vx || 120);
+    let s = `<g class="card ${t.cls||''}" data-id="${key}">`;
+    s += `<rect class="frame" x="${t.x}" y="${t.y}" width="${t.w}" height="${height(t)}"/>`;
+    s += `<line class="rule" x1="${t.x}" y1="${t.y+38}" x2="${t.x+t.w}" y2="${t.y+38}"/>`;
+    s += `<text class="hdr" x="${kx}" y="${t.y+24}">${esc(t.title)}</text>`;
+    if (t.sub) s += `<text class="sub" x="${t.x+t.w-14}" y="${t.y+24}" text-anchor="end">${esc(t.sub)}</text>`;
+    t.rows.forEach((r,i)=>{
+      const y = t.y + top(t) + i*20;
+      let g = `<g class="row${r.rel?' rel':''}${r.dst?' dstrow':''}"`;
+      if (r.rel) g += ` data-rel="${r.rel}" tabindex="0" role="button" aria-label="${esc(t.title + '.' + r.k)}"`;
+      if (r.dst) g += ` data-dst="${r.dst}"`;
+      g += `>`;
+      g += `<rect class="hit" x="${t.x+1}" y="${y-14}" width="${t.w-2}" height="20"/>`;
+      if (r.pk) g += `<rect class="pkmark" x="${kx-9}" y="${y-9}" width="3" height="8"/>`;
+      g += `<text class="k" x="${kx}" y="${y}">${esc(r.k)}</text>`;
+      g += `<text class="v${r.rel?' link':''}" x="${vx}" y="${y}">${esc(r.v)}</text>`;
+      g += `</g>`;
+      s += g;
+    });
+    return s + `</g>`;
+  }
+
+  function renderEdges(){
+    let paths = '', marks = '';
+    for (const [id,r] of Object.entries(R)){
+      const s = T[r.src], d = T[r.dst];
+      let sx, sy, ex, ey, path;
+      if (r.dst === 'record'){
+        sy = rowY(s, r.row);
+        sx = s.x > d.x ? s.x : s.x + s.w;
+        ex = d.x + d.w;
+        ey = rowY(d, r.drow);
+        path = `M${sx},${sy} H${r.lane} V${ey} H${ex}`;
+      } else {
+        // soft index link: bracket outside the two cards, starting at the field
+        sy = rowY(s, r.row);
+        sx = s.x + s.w;
+        ex = d.x + d.w;
+        ey = d.y + 10;
+        path = `M${sx},${sy} H${sx+22} V${ey} H${ex}`;
+      }
+      const cls = ['relpath', r.fk?'':'soft'].join(' ');
+      paths += `<path class="${cls}" data-rel="${id}" d="${path}"/>`;
+      marks += `<rect class="contact" data-rel="${id}" x="${sx-2}" y="${sy-2}" width="4" height="4"/>`;
+      if (r.dst !== 'record'){
+        marks += `<rect class="contact" data-rel="${id}" x="${ex-2}" y="${ey-2}" width="4" height="4"/>`;
+      }
+    }
+    const rec = T.record;
+    marks += `<rect class="contact pk" x="${rec.x+rec.w-2}" y="${rowY(rec,0)-2}" width="4" height="4"/>`;
+    marks += `<text class="trunk-lbl" x="${rec.x+rec.w+8}" y="${rowY(rec,0)-12}">record.id</text>`;
+    return `<g id="edges">${paths}</g><g id="contacts">${marks}</g>`;
+  }
+
+  const svgEl = document.getElementById('dg');
+  const readout = document.getElementById('readout');
+  const HINT = 'hover or click a field/table — links are highlighted · click pins · Esc clears';
+  let sel = null, hovered = '';
+  const same = s => !!sel && !!s && sel.kind === s.kind && sel.id === s.id;
+
+  function clear(){
+    svgEl.classList.remove('focusing');
+    readout.classList.remove('on','pin');
+    readout.textContent = HINT;
+    svgEl.querySelectorAll('.card.lit,.card.sel').forEach(c=>c.classList.remove('lit','sel'));
+    svgEl.querySelectorAll('.row.lit,.row.dst').forEach(c=>c.classList.remove('lit','dst'));
+    svgEl.querySelectorAll('.relpath.active').forEach(p=>p.classList.remove('active'));
+    svgEl.querySelectorAll('.contact.on').forEach(p=>p.classList.remove('on'));
+  }
+
+  // One painter for every mode: which cards stay lit, which edges are active,
+  // whether the record.id row is the target, and what the readout says.
+  function paint(cards, rels, pk, text){
+    svgEl.classList.add('focusing');
+    svgEl.querySelectorAll('.card').forEach(c=>{
+      c.classList.toggle('lit', cards.has(c.dataset.id));
+      c.classList.toggle('sel', !!sel && sel.kind === 'card' && sel.id === c.dataset.id);
+    });
+    const edges = svgEl.querySelector('#edges');
+    svgEl.querySelectorAll('.relpath').forEach(p=>{
+      const on = rels.has(p.dataset.rel);
+      p.classList.toggle('active', on);
+      if (on) edges.appendChild(p);
+    });
+    svgEl.querySelectorAll('.row').forEach(row=>{
+      row.classList.toggle('lit', !!row.dataset.rel && rels.has(row.dataset.rel));
+      row.classList.toggle('dst', !!row.dataset.dst && pk);
+    });
+    svgEl.querySelectorAll('.contact').forEach(c=>{
+      if (c.classList.contains('pk')){ c.classList.toggle('on', pk); return; }
+      c.classList.toggle('on', rels.has(c.dataset.rel));
+    });
+    readout.textContent = text;
+    readout.classList.add('on');
+    readout.classList.toggle('pin', !!sel);
+  }
+
+  function activate(id){
+    const r = R[id];
+    if (!r) return;
+    paint(new Set([r.src, r.dst]), new Set([id]), r.dst === 'record', r.text);
+  }
+
+  function activateAll(){
+    const rels = new Set(Object.keys(R).filter(id=>R[id].dst === 'record'));
+    const cards = new Set(['record']);
+    rels.forEach(id=>cards.add(R[id].src));
+    paint(cards, rels, true, 'record.id — every link points here: block · list_item · revision · link');
+  }
+
+  function activateCard(id){
+    if (!T[id]) return;
+    const rels = new Set(), cards = new Set([id]);
+    for (const [rid,r] of Object.entries(R)){
+      if (r.src === id || r.dst === id){ rels.add(rid); cards.add(r.src); cards.add(r.dst); }
+    }
+    const pk = [...rels].some(rid=>R[rid].dst === 'record');
+    const n = rels.size;
+    const word = n === 1 ? 'link' : 'links';
+    paint(cards, rels, pk, n ? `table ${id} · ${n} ${word}` : `table ${id} · no links`);
+  }
+
+  function apply(s){
+    sel = s;
+    if (!s){ clear(); return; }
+    if (s.kind === 'card') activateCard(s.id);
+    else if (s.kind === 'all') activateAll();
+    else activate(s.id);
+  }
+
+  function toggle(s){ apply(same(s) ? null : s); }
+
+  svgEl.innerHTML =
+    renderEdges() +
+    Object.keys(T).map(renderCard).join('');
+
+  svgEl.addEventListener('mousemove', e=>{
+    if (sel) return;
+    const row = e.target.closest && e.target.closest('.row');
+    const id = row && row.dataset.rel;
+    const dst = row && row.dataset.dst;
+    const key = id || (dst ? 'record.id' : '');
+    if (key === hovered) return;
+    hovered = key;
+    if (id) activate(id);
+    else if (dst) activateAll();
+    else clear();
+  });
+
+  svgEl.addEventListener('mouseleave', ()=>{
+    hovered = '';
+    if (!sel) clear();
+  });
+
+  svgEl.addEventListener('click', e=>{
+    const row = e.target.closest && e.target.closest('.row');
+    if (row && row.dataset.rel) return toggle({kind:'rel', id:row.dataset.rel});
+    if (row && row.dataset.dst) return toggle({kind:'all', id:'record.id'});
+    const path = e.target.closest && e.target.closest('.relpath');
+    if (path) return toggle({kind:'rel', id:path.dataset.rel});
+    const card = e.target.closest && e.target.closest('.card');
+    if (card) return toggle({kind:'card', id:card.dataset.id});
+    apply(null);
+  });
+
+  svgEl.addEventListener('focusin', e=>{
+    if (sel) return; // a click selection wins over keyboard preview
+    const row = e.target.closest && e.target.closest('.row');
+    if (!row) return;
+    if (row.dataset.rel) activate(row.dataset.rel);
+    else if (row.dataset.dst) activateAll();
+  });
+  svgEl.addEventListener('focusout', ()=>{ if (!sel) clear(); });
+  document.addEventListener('keydown', e=>{
+    if (e.key === 'Escape'){ hovered = ''; apply(null); }
+  });
+
+  // Deep link: #r-block — link, #record.id — all links, #block — table.
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (R[h]) apply({kind:'rel', id:h});
+  else if (h === 'record.id') apply({kind:'all', id:'record.id'});
+  else if (T[h]) apply({kind:'card', id:h});
+})();
+</script>
+</body>
+</html>

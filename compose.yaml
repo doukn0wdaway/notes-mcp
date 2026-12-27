@@ -1,0 +1,29 @@
+services:
+  notesd:
+    build: .
+    image: notesd:0.1.0
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NOTES_ADDR: ":8080"
+      NOTES_DB: /data/notes.db
+      NOTES_BACKUP_DIR: /backup
+      NOTES_BACKUP_EVERY: 1h
+      NOTES_BACKUP_KEEP: "48"
+    volumes:
+      - notes-data:/data
+      - ${NOTES_BACKUP_HOST:-./backups}:/backup
+    healthcheck:
+      test: ["CMD", "/notesd", "healthcheck"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.notes.rule=Host(`${NOTES_HOST}`)
+      - traefik.http.routers.notes.entrypoints=websecure
+      - traefik.http.routers.notes.tls.certresolver=${NOTES_CERTRESOLVER:-letsencrypt}
+      - traefik.http.services.notes.loadbalancer.server.port=8080
+
+volumes:
+  notes-data:
